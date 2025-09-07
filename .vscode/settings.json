@@ -1,0 +1,27 @@
+{
+  // 保存时自动格式化
+  "editor.formatOnSave": true,
+  // 使用 Prettier 插件作为默认格式化器
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  // 告诉插件使用项目内安装的 Prettier，而不是插件内置版本
+  "prettier.prettierPath": "./node_modules/prettier",
+  // 可选：限制格式化范围，仅对支持 Prettier 的文件启用自动格式化
+  "[javascript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[typescript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[html]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[css]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "vscode.json-language-features"
+  },
+  "[vue]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  }
+}

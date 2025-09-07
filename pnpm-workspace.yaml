@@ -1,0 +1,6 @@
+ignoredBuiltDependencies:
+  - esbuild
+  - vue-demi
+  - '@tailwindcss/oxide'
+
+onlyBuiltDependencies:
