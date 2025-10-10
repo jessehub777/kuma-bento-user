@@ -26,6 +26,11 @@ const routes = [
     name: 'Login',
     component: () => import('../views/Login.vue'),
   },
+  {
+    path: '/payment',
+    name: 'Payment',
+    component: () => import('../views/Payment.vue'),
+  },
 ]
 
 const router = createRouter({

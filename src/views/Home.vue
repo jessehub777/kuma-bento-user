@@ -153,7 +153,7 @@
                   >
                     <span class="text-sm text-gray-700">{{ dish.name }}</span>
                     <div class="text-right">
-                      <div class="text-sm text-gray-500">{{ dish.copies }}個</div>
+                      <div class="text-sm text-gray-500">✖️{{ dish.copies }}</div>
                       <div class="text-sm font-medium text-gray-800">¥{{ dish.price }}</div>
                     </div>
                   </div>
@@ -193,6 +193,7 @@ const router = useRouter()
 const route = useRoute()
 const shopStore = useShopStore()
 
+const tableNumber = ref(route.query.tableNumber || '')
 const categoryList = ref([])
 const categoryId = ref()
 const currentCategory = ref({})
@@ -201,15 +202,16 @@ const cartList = ref(localStorage.getItem('cartList') ? JSON.parse(localStorage.
 const expandedSets = ref(new Set()) // セット詳細の展開状態を管理
 
 const cartTotalCount = computed(() => {
-  return cartList.value.reduce((total, item) => total + item.count, 0)
+  return cartList.value.reduce((total, item) => total + item.number, 0)
 })
 
 const userInfo = ref(localStorage.getItem('userInfo') ? JSON.parse(localStorage.getItem('userInfo')) : {})
 
 const isLogin = computed(() => !!localStorage.getItem('userInfo'))
-const table = ref(route.query.table || '未指定')
+const table = ref(route.query.table || '')
 
 onMounted(() => {
+  console.log('VITE_API_BASE_URL:', import.meta.env.VITE_API_BASE_URL)
   shopStore.getStatus() // 店舗の営業状態を取得
   getCategoryList()
 })
@@ -241,11 +243,17 @@ const toggleSetmealDetails = (index) => {
   }
 }
 
-const addToCart = (item) => {
+const addToCart = (itemOriginal) => {
   // 商品に初期数量を追加
+  let item = { ...itemOriginal } // オブジェクトの参照を避けるためにコピー
+  if (item.type === 1) {
+    item.dishId = item.id
+  } else if (item.type === 2) {
+    item.setmealId = item.id
+  }
   const cartItem = {
     ...item,
-    count: 1,
+    number: 1,
   }
 
   // カート内に同じIDの商品が既に存在するかチェック
@@ -255,7 +263,7 @@ const addToCart = (item) => {
 
   if (existingItemIndex !== -1) {
     // 存在する場合は数量+1
-    cartList.value[existingItemIndex].count += 1
+    cartList.value[existingItemIndex].number += 1
   } else {
     // 存在しない場合は新しい商品を追加
     cartList.value.push(cartItem)
@@ -292,7 +300,7 @@ const getDishList1 = async (categoryId) => {
     })
     res.data.forEach((item) => {
       item.type = 1
-      item.count = 0
+      item.number = 0
     })
     dishList.value = res.data
   } catch (error) {
@@ -311,7 +319,7 @@ const getDishList2 = async (categoryId) => {
     })
     res.data.forEach((item) => {
       item.type = 2
-      item.count = 0
+      item.number = 0
     })
     dishList.value = res.data
   } catch (error) {
@@ -336,7 +344,7 @@ const toConfirm = () => {
     showToast('カートが空です。商品を追加してください', 'warning')
     return
   }
-  router.push('/order')
+  router.push('/order?tableNumber=' + tableNumber.value)
 }
 
 const handleAuth = () => {

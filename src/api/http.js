@@ -3,7 +3,7 @@ import router from '../router/index.js'
 import showToast from '../components/showToast.js'
 
 const http = axios.create({
-  baseURL: 'http://192.168.1.100:8080/user', // 后端地址
+  baseURL: import.meta.env.VITE_API_BASE_URL, // 后端地址
   timeout: 5000,
 })
 

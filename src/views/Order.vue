@@ -43,20 +43,38 @@
           </label>
         </div>
 
-        <!-- 堂食选择桌号 -->
+        <!-- 堂食输入桌号（左右布局美化） -->
         <div v-if="orderType === 1" class="mt-4 p-4 bg-gray-50 rounded-lg">
-          <label class="block text-sm font-medium text-gray-700 mb-2">テーブル番号</label>
-          <select
-            v-model="tableNumber"
-            class="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-red-500 focus:border-transparent focus:ring-offset-0 focus:outline-none transition-all duration-200"
-          >
-            <option value="">テーブル番号を選択</option>
-            <option v-for="table in tableList" :key="table.value" :value="table.value">
-              {{ table.label }}
-            </option>
-          </select>
+          <div class="flex justify-between items-center">
+            <span class="text-gray-700 text-base mr-4 whitespace-nowrap">ご利用のテーブル番号：</span>
+            <div>
+              <input
+                v-model="tableNumber"
+                type="number"
+                min="1"
+                max="99"
+                placeholder="例：12"
+                class="w-24 px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-red-500 focus:border-transparent focus:ring-offset-0 focus:outline-none text-center text-lg font-semibold mr-4"
+              />
+            </div>
+          </div>
         </div>
-
+        <!-- 餐具数量 -->
+        <div v-if="orderType === 2 || orderType === 3" class="mt-4 p-4 bg-gray-50 rounded-lg">
+          <div class="flex justify-between items-center">
+            <span class="text-gray-700 text-base mr-4 whitespace-nowrap">食器数量：</span>
+            <div>
+              <input
+                v-model="tablewareNumber"
+                type="number"
+                min="1"
+                max="99"
+                placeholder="例：12"
+                class="w-24 px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-red-500 focus:border-transparent focus:ring-offset-0 focus:outline-none text-center text-lg font-semibold mr-4"
+              />
+            </div>
+          </div>
+        </div>
         <!-- 配送选择地址 -->
         <div v-if="orderType === 3" class="mt-4 p-4 bg-gray-50 rounded-lg">
           <label class="block text-sm font-medium text-gray-700 mb-2">配達先の住所</label>
@@ -119,8 +137,32 @@
               </div>
             </div>
             <div class="text-right">
-              <div class="text-lg font-semibold text-gray-800">¥{{ item.price * item.count }}</div>
-              <div class="text-sm text-gray-500">× {{ item.count }}</div>
+              <div class="text-lg font-semibold text-gray-800">¥{{ item.price * item.number }}</div>
+              <!-- 数量控制 -->
+              <div class="flex items-center justify-end space-x-2 mt-2">
+                <button
+                  @click="decreaseQuantity(item)"
+                  class="w-8 h-8 rounded-full bg-red-100 hover:bg-red-200 text-red-600 flex items-center justify-center transition-colors duration-200"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path>
+                  </svg>
+                </button>
+                <span class="w-8 text-center text-gray-700 font-medium">{{ item.number }}</span>
+                <button
+                  @click="increaseQuantity(item)"
+                  class="w-8 h-8 rounded-full bg-red-100 hover:bg-red-200 text-red-600 flex items-center justify-center transition-colors duration-200"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M12 6v6m0 0v6m0-6h6m-6 0H6"
+                    ></path>
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -134,7 +176,7 @@
       </div>
 
       <!-- 支付方式 -->
-      <div class="bg-white rounded-2xl shadow-lg p-6 mb-6 border border-gray-100">
+      <div v-if="orderType !== 1" class="bg-white rounded-2xl shadow-lg p-6 mb-6 border border-gray-100">
         <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
           <svg class="w-5 h-5 mr-2 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -149,7 +191,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <label
-            v-for="option in paymentMethodList"
+            v-for="option in filteredPaymentMethods"
             :key="option.value"
             :class="[
               'flex items-center p-4 border-2 rounded-xl cursor-pointer transition-all duration-200',
@@ -234,12 +276,17 @@
 </template>
 
 <script setup>
+// 根据orderType过滤支付方式
+const filteredPaymentMethods = computed(() => {
+  return paymentMethodList.value.filter((option) => option.filter.includes(String(orderType.value)))
+})
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import axios from '../api/http.js'
 import showToast from '../components/showToast'
 
 const router = useRouter()
+const route = useRoute()
 
 // 订单类型选项
 const orderTypeOptions = [
@@ -250,11 +297,11 @@ const orderTypeOptions = [
 
 // 订单类型：1-堂食，2-打包，3-配送
 const orderType = ref(1)
-// 支付方式：1-现金，2-信用卡，3-电子货币
-const payType = ref(2)
-const tableNumber = ref('')
+// 支付方式：1-前台，2-信用卡，3-电子货币
+const payType = ref(1)
+const tableNumber = ref(route.query.tableNumber || '')
+const tablewareNumber = ref(1)
 const selectedAddress = ref(null)
-const paymentMethod = ref(1) // 默认2-信用卡支付
 const orderRemark = ref('')
 const submitting = ref(false)
 
@@ -262,28 +309,16 @@ const submitting = ref(false)
 const cartList = ref([])
 const addressList = ref([])
 
-// 桌号列表
-const tableList = ref([
-  { value: 'T001', label: '1号桌' },
-  { value: 'T002', label: '2号桌' },
-  { value: 'T003', label: '3号桌' },
-  { value: 'T004', label: '4号桌' },
-  { value: 'T005', label: '5号桌' },
-  { value: 'T006', label: '6号桌' },
-  { value: 'T007', label: '7号桌' },
-  { value: 'T008', label: '8号桌' },
-])
-
 // 支付方式列表
 const paymentMethodList = ref([
-  // { value: 1, label: '現金支払い', description: '店舗でのお支払い', icon: '💰' },
-  { value: 2, label: 'クレジットカード', description: 'カードでのお支払い', icon: '💳' },
-  { value: 3, label: '電子マネー', description: '電子マネーでのお支払い', icon: '📱' },
+  { value: 1, label: 'カウンターで支払い', description: '店舗でのお支払い', icon: '💰', filter: '12' },
+  { value: 2, label: 'クレジットカード', description: 'カードでのお支払い', icon: '💳', filter: '23' },
+  { value: 3, label: '電子マネー', description: '電子マネーでのお支払い', icon: '📱', filter: '23' },
 ])
 
 // 计算总金额
 const totalAmount = computed(() => {
-  return cartList.value.reduce((total, item) => total + item.price * item.count, 0)
+  return cartList.value.reduce((total, item) => total + item.price * item.number, 0)
 })
 
 // 检查是否可以提交订单
@@ -327,28 +362,71 @@ const loadUserAddresses = () => {
 const onOrderTypeChange = () => {
   if (orderType.value === 1) {
     // 堂食
-    selectedAddress.value = null
+    payType.value = 1 // 默认前台支付
   } else if (orderType.value === 2) {
     // 打包
-    tableNumber.value = ''
-    selectedAddress.value = null
+    payType.value = 1 // 默认前台支付
   } else if (orderType.value === 3) {
     // 配送
-    tableNumber.value = ''
+    payType.value = 2 // 默认信用卡支付
     if (addressList.value.length === 0) {
       showToast('配送地址がありません。ログインして地址を追加してください', 'warning')
     }
   }
 }
-// 订单类型变化处理
-const onPayTypeChange = () => {
-  if (payType.value === 1) {
-    // 现金支付
-  } else if (payType.value === 2) {
-    // 信用卡支付
-  } else if (payType.value === 3) {
-    // 电子货币
+// 支付类型变化处理
+// const onPayTypeChange = () => {
+//   if (payType.value === 1) {
+//     // 现金支付
+//   } else if (payType.value === 2) {
+//     // 信用卡支付
+//   } else if (payType.value === 3) {
+//     // 电子货币
+//   }
+// }
+
+// 增加商品数量
+const increaseQuantity = (item) => {
+  item.number++
+  updateCartToStorage()
+}
+
+// 减少商品数量
+const decreaseQuantity = (item) => {
+  if (item.number > 1) {
+    item.number--
+    updateCartToStorage()
+  } else {
+    // 当数量为1时减少，弹出确认删除对话框
+    confirmRemoveItem(item)
   }
+}
+
+// 确认删除商品
+const confirmRemoveItem = (item) => {
+  const confirmed = confirm(`${item.name}をカートから削除しますか？`)
+  if (confirmed) {
+    const index = cartList.value.findIndex(
+      (cartItem) =>
+        cartItem.id === item.id && JSON.stringify(cartItem.selectedFlavors) === JSON.stringify(item.selectedFlavors)
+    )
+    if (index > -1) {
+      cartList.value.splice(index, 1)
+      updateCartToStorage()
+      showToast('商品がカートから削除されました', 'success')
+
+      // 如果购物车为空，跳转到首页
+      if (cartList.value.length === 0) {
+        showToast('カートが空になりました。商品を追加してください', 'warning')
+        router.push('/')
+      }
+    }
+  }
+}
+
+// 更新购物车数据到本地存储
+const updateCartToStorage = () => {
+  localStorage.setItem('cartList', JSON.stringify(cartList.value))
 }
 
 // 提交订单
@@ -359,35 +437,40 @@ const submitOrder = async () => {
     // 构建订单数据
     const orderData = {
       orderType: orderType.value,
-      tableNumber: orderType.value === 1 ? tableNumber.value : null,
-      address: orderType.value === 3 ? selectedAddress.value : null,
-      paymentMethod: paymentMethod.value,
+      payType: payType.value,
       remark: orderRemark.value,
-      orderDetails: cartList.value.map((item) => ({
-        dishId: item.id,
-        name: item.name,
-        price: item.price,
-        count: item.count,
-        selectedFlavors: item.selectedFlavors || null,
-      })),
-      totalAmount: totalAmount.value,
+      orderDetails: cartList.value.map((item) => {
+        return {
+          dishId: item.dishId,
+          setmealId: item.setmealId,
+          name: item.name,
+          number: item.number,
+          image: item.image,
+        }
+      }),
+    }
+
+    if (orderType.value === 1) {
+      orderData.tableNumber = tableNumber.value
+    } else if (orderType.value === 2) {
+      orderData.tablewareNumber = tablewareNumber.value
+    } else if (orderType.value === 3) {
+      orderData.addressBookId = selectedAddress.value.id
+      orderData.tablewareNumber = tablewareNumber.value
     }
 
     console.log('提交订单数据:', orderData)
 
     // 这里调用后端接口提交订单
-    // const response = await axios.post('/order/submit', orderData)
+    const response = await axios.post('/order/submit', orderData)
 
-    // 模拟提交成功
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    // // 清空购物车
+    // localStorage.removeItem('cartList')
 
-    showToast('注文が正常に送信されました！', 'success')
-
-    // 清空购物车
-    localStorage.removeItem('cartList')
-
-    // 跳转到首页
-    router.push('/')
+    // 跳转到支付页面
+    router.push(
+      `/payment?number=${response.data.number}&payType=${payType.value}&amount=${response.data.amount}&orderTime=${response.data.orderTime}`
+    )
   } catch (error) {
     console.error('提交订单失败:', error)
     showToast('注文の送信に失敗しました。もう一度お試しください', 'error')
